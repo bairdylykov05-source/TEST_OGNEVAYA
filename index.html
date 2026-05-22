@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <title>Интерактивный тест</title>
+  <style>
+    :root{
+      --bg:#f6f7fb; --card:#fff; --text:#172033; --muted:#667085; --line:#d7dce8;
+      --primary:#2563eb; --primary-soft:#eaf1ff; --ok:#16a34a; --ok-soft:#dcfce7;
+      --bad:#dc2626; --bad-soft:#fee2e2; --shadow:0 10px 30px rgba(16,24,40,.08);
+    }
+    *{box-sizing:border-box}
+    body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,Segoe UI,Roboto,Arial,sans-serif;-webkit-text-size-adjust:100%}
+    header{position:sticky;top:0;z-index:20;background:rgba(246,247,251,.96);backdrop-filter:blur(10px);border-bottom:1px solid var(--line)}
+    .wrap{max-width:1100px;margin:0 auto;padding:16px}
+    h1{font-size:clamp(24px,5vw,36px);margin:0 0 8px;line-height:1.15}
+    .subtitle{margin:0;color:var(--muted);font-size:clamp(15px,3.7vw,18px);line-height:1.45}
+    .toprow{display:flex;gap:12px;align-items:flex-start;justify-content:space-between;flex-wrap:wrap}
+    .toolbar{display:grid;grid-template-columns:1.2fr 1fr auto auto;gap:10px;margin-top:14px}
+    select,input,button{font:inherit}
+    select,input{width:100%;border:1px solid var(--line);background:#fff;border-radius:14px;padding:12px 14px;min-height:48px;font-size:16px;color:var(--text)}
+    button{border:0;border-radius:14px;padding:12px 14px;min-height:48px;cursor:pointer;font-weight:800;font-size:16px}
+    .primary{background:var(--primary);color:#fff}.ghost{background:#fff;color:var(--text);border:1px solid var(--line)}
+    .stats{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}.pill{background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 12px;color:var(--muted)}.pill strong{color:var(--text)}
+    main .wrap{padding-top:20px}.question{background:var(--card);box-shadow:var(--shadow);border:1px solid rgba(215,220,232,.7);border-radius:22px;margin:0 0 16px;padding:18px}
+    .stem{font-size:18px;line-height:1.45;font-weight:750}.qno{color:var(--primary);font-weight:900;white-space:nowrap}
+    .figure{margin:14px 0 6px;padding:10px;border:1px solid var(--line);border-radius:16px;background:#fbfcff;overflow:hidden}.figure-label{font-size:13px;font-weight:800;color:var(--muted);margin:0 0 8px}.figure img{display:block;width:100%;height:auto;border-radius:10px;background:white}
+    .options{display:grid;gap:10px;margin-top:14px}.option{display:flex;align-items:flex-start;gap:10px;text-align:left;width:100%;background:#fbfcff;border:1px solid var(--line);color:var(--text);font-weight:650;line-height:1.35}.option:active{transform:scale(.995)}
+    .badge{flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;border-radius:50%;background:#eef2ff;color:#1d4ed8;font-weight:900}.option.correct{background:var(--ok-soft);border-color:var(--ok);color:#14532d}.option.correct .badge{background:var(--ok);color:#fff}.option.wrong{background:var(--bad-soft);border-color:var(--bad);color:#7f1d1d}.option.wrong .badge{background:var(--bad);color:#fff}.answer-note{margin-top:12px;font-weight:800}.ok{color:var(--ok)}.bad{color:var(--bad)}
+    .empty,.error{color:var(--muted);text-align:center;padding:36px 12px;background:#fff;border:1px solid var(--line);border-radius:18px}.error{color:#7f1d1d;background:#fff7f7}
+    @media(max-width:850px){header{position:static}.toolbar{grid-template-columns:1fr}.wrap{padding:14px}.question{padding:14px;border-radius:18px}.stem{font-size:17px}button{width:100%}.toprow{display:block}.primary{margin-top:12px}}
+  </style>
+</head>
+<body>
+  <header>
+    <div class="wrap">
+      <div class="toprow">
+        <div>
+          <h1>Интерактивный тест</h1>
+          <p class="subtitle">Картинки и схемы встроены прямо в нужные задания. Выберите ответ — правильный подсветится зелёным.</p>
+        </div>
+        <button class="primary" id="showAnswers" type="button">Показать правильные</button>
+      </div>
+      <div class="toolbar">
+        <select id="testSelect" aria-label="Выбор теста"><option value="1">Контрольный тест № 1</option></select>
+        <input id="search" placeholder="Поиск по вопросам…" />
+        <button class="ghost" id="resetTest" type="button">Сбросить выбранный тест</button>
+        <button class="ghost" id="resetAll" type="button">Сбросить всё</button>
+      </div>
+      <div class="stats">
+        <div class="pill">Показано: <strong id="shown">0</strong></div>
+        <div class="pill">Отвечено: <strong id="answered">0</strong></div>
+        <div class="pill">Верно: <strong id="correct">0</strong></div>
+        <div class="pill">Результат: <strong id="percent">0%</strong></div>
+      </div>
+    </div>
+  </header>
+  <main><div class="wrap" id="quiz"><div class="empty">Загрузка теста…</div></div></main>
+
+  <script src="data/questions.js"></script>
+  <script src="data/images.js"></script>
+  <script>
+  (function(){
+    'use strict';
+    var QUESTIONS = window.QUESTIONS || [];
+    var QUESTION_IMAGES = window.QUESTION_IMAGES || {};
+    var memoryState = {};
+    function $(id){ return document.getElementById(id); }
+    function key(q){ return q.test + '-' + q.number; }
+    function esc(s){ return String(s || '').replace(/[&<>"']/g, function(m){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#039;'}[m];}); }
+    function loadState(){ try { return JSON.parse(localStorage.getItem('quizStateGitHub') || '{}') || {}; } catch(e){ return memoryState; } }
+    function saveState(state){ memoryState = state; try { localStorage.setItem('quizStateGitHub', JSON.stringify(state)); } catch(e){} }
+    var state = loadState();
+    var testSelect = $('testSelect'), quiz = $('quiz'), search = $('search');
+
+    function initSelect(){
+      var tests = [];
+      for(var i=0;i<QUESTIONS.length;i++){ if(tests.indexOf(QUESTIONS[i].test) === -1) tests.push(QUESTIONS[i].test); }
+      tests.sort(function(a,b){return a-b;});
+      var html = '<option value="all">Все тесты</option>';
+      for(var j=0;j<tests.length;j++){ html += '<option value="'+tests[j]+'">Контрольный тест № '+tests[j]+'</option>'; }
+      testSelect.innerHTML = html;
+      var saved = '1';
+      try { saved = localStorage.getItem('selectedTestGitHub') || '1'; } catch(e) {}
+      var exists = saved === 'all' || tests.indexOf(Number(saved)) !== -1;
+      testSelect.value = exists ? saved : '1';
+    }
+    function filtered(){
+      var t = testSelect.value || '1';
+      var term = (search.value || '').trim().toLowerCase();
+      var arr = [];
+      for(var i=0;i<QUESTIONS.length;i++){
+        var q = QUESTIONS[i];
+        var inTest = (t === 'all' || String(q.test) === String(t));
+        var hay = (q.stem + ' ' + q.options.map(function(o){return o.text;}).join(' ')).toLowerCase();
+        if(inTest && (!term || hay.indexOf(term) !== -1)) arr.push(q);
+      }
+      return arr;
+    }
+    function imageHtml(q){
+      var src = QUESTION_IMAGES[key(q)];
+      if(!src) return '';
+      return '<div class="figure"><div class="figure-label">Иллюстрация / фрагмент из Word-файла</div><img src="'+esc(src)+'" alt="Иллюстрация к вопросу"></div>';
+    }
+    function render(){
+      try { localStorage.setItem('selectedTestGitHub', testSelect.value || '1'); } catch(e) {}
+      var items = filtered();
+      $('shown').textContent = items.length;
+      if(!items.length){ quiz.innerHTML = '<div class="empty">Ничего не найдено. Выберите другой тест или очистите поиск.</div>'; updateStats(items); return; }
+      var out = [];
+      for(var i=0;i<items.length;i++){
+        var q = items[i], selected = state[key(q)];
+        var opts = [];
+        for(var k=0;k<q.options.length;k++){
+          var o = q.options[k], cls = 'option';
+          if(selected){ if(o.num === q.answer) cls += ' correct'; if(o.num === selected && selected !== q.answer) cls += ' wrong'; }
+          opts.push('<button class="'+cls+'" type="button" data-k="'+key(q)+'" data-test="'+q.test+'" data-q="'+q.number+'" data-a="'+o.num+'"><span class="badge">'+o.num+'</span><span>'+esc(o.text)+'</span></button>');
+        }
+        var note = selected ? (selected === q.answer ? '<div class="answer-note ok">Правильно</div>' : '<div class="answer-note bad">Неправильно. Правильный ответ: '+q.answer+'</div>') : '';
+        out.push('<section class="question" id="q-'+q.test+'-'+q.number+'"><div class="stem"><span class="qno">Тест '+q.test+', вопрос '+q.number+'.</span> '+esc(q.stem)+'</div>'+imageHtml(q)+'<div class="options">'+opts.join('')+'</div>'+note+'</section>');
+      }
+      quiz.innerHTML = out.join(''); updateStats(items);
+    }
+    function updateStats(items){
+      items = items || filtered(); var answered=0, correct=0;
+      for(var i=0;i<items.length;i++){ var s=state[key(items[i])]; if(s){ answered++; if(s===items[i].answer) correct++; } }
+      $('answered').textContent = answered; $('correct').textContent = correct; $('percent').textContent = answered ? Math.round(correct/answered*100)+'%' : '0%';
+    }
+    function start(){
+      if(!QUESTIONS.length){ quiz.innerHTML = '<div class="error">Данные теста не загрузились. Проверьте, что папка data лежит рядом с index.html.</div>'; return; }
+      initSelect(); render();
+      quiz.addEventListener('click', function(e){
+        var btn = e.target.closest ? e.target.closest('button.option') : null; if(!btn) return;
+        state[btn.getAttribute('data-k')] = Number(btn.getAttribute('data-a')); saveState(state); render();
+        var el = document.getElementById('q-'+btn.getAttribute('data-test')+'-'+btn.getAttribute('data-q')); if(el && el.scrollIntoView) el.scrollIntoView({block:'center'});
+      });
+      $('showAnswers').addEventListener('click', function(){ var items=filtered(); for(var i=0;i<items.length;i++) state[key(items[i])] = items[i].answer; saveState(state); render(); });
+      $('resetTest').addEventListener('click', function(){ var items=filtered(); for(var i=0;i<items.length;i++) delete state[key(items[i])]; saveState(state); render(); });
+      $('resetAll').addEventListener('click', function(){ if(confirm('Сбросить все выбранные ответы?')){ state={}; saveState(state); render(); } });
+      testSelect.addEventListener('change', render); search.addEventListener('input', render);
+    }
+    if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', start); else start();
+  })();
+  </script>
+</body>
+</html>
